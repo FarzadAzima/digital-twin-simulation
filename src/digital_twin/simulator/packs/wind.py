@@ -25,12 +25,14 @@ from typing import Any
 from digital_twin.manifests.schema import (
     CapabilityManifest, SimulatorIdentity, Signal, Command, Fault,
     Parameter, EnvironmentInput, Checkpoint, Numerics, TimeModel,
-    Determinism, Topology, Limits, Capabilities,
+    Determinism, Topology, Limits, Capabilities, PhysicsModel,
 )
 from digital_twin.simulator.adapter import (
     SimulatorAdapter, BoundContext, SignalSample, CommandResult,
     CommandRequest, Snapshot,
 )
+
+import math
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +101,24 @@ def build_manifest() -> CapabilityManifest:
             dt_stability_s=0.05,
             dt_accuracy_s=0.02,
         ),
+        physics_model=PhysicsModel(
+            empirical_curves={
+                "Cp_lambda_beta": {
+                    "source": "simplified triangular approximation",
+                    "interpolation": "linear",
+                    "grid_resolution": "analytical",
+                    "extrapolation_policy": "clamp_to_betz_limit",
+                    "peak_cp": 0.45,
+                    "optimal_lambda": 7.0,
+                    "betz_limit": 0.593,
+                },
+                "Ct_lambda": {
+                    "source": "derived from Cp via axial induction factor",
+                    "interpolation": "linear",
+                    "extrapolation_policy": "clamp",
+                },
+            },
+        ),
         time_model=TimeModel(
             tick_duration_ns=20_000_000,  # 20 ms physics tick
             speed_factors=[0.1, 0.25, 1.0, 4.0, 10.0, 60.0],
@@ -131,8 +151,17 @@ def build_manifest() -> CapabilityManifest:
                    classification="observed", visibility_by_role=["operator", "engineer"],
                    range_min=0, range_max=40, native_rate_tick_divisor=1,
                    interpolation="linear"),
+            Signal(signal_id="wind.turbine.{id}.wind_direction_deg",
+                   component_ref="turbine.rotor", unit="deg",
+                   classification="observed", visibility_by_role=["operator", "engineer"],
+                   range_min=0, range_max=360, native_rate_tick_divisor=1,
+                   interpolation="circular"),
             Signal(signal_id="wind.turbine.{id}.rotor_speed_rad_s",
                    component_ref="turbine.rotor", unit="rad/s",
+                   classification="observed", visibility_by_role=["operator", "engineer"],
+                   range_min=0, range_max=2.0, native_rate_tick_divisor=1),
+            Signal(signal_id="wind.turbine.{id}.generator_speed_rad_s",
+                   component_ref="turbine.generator", unit="rad/s",
                    classification="observed", visibility_by_role=["operator", "engineer"],
                    range_min=0, range_max=2.0, native_rate_tick_divisor=1),
             Signal(signal_id="wind.turbine.{id}.power_w",
@@ -143,10 +172,36 @@ def build_manifest() -> CapabilityManifest:
                    component_ref="turbine.pitch", unit="deg",
                    classification="feedback", visibility_by_role=["operator", "engineer"],
                    range_min=0, range_max=90, native_rate_tick_divisor=1),
+            Signal(signal_id="wind.turbine.{id}.yaw_deg",
+                   component_ref="turbine.pitch", unit="deg",
+                   classification="feedback", visibility_by_role=["operator", "engineer"],
+                   range_min=-180, range_max=180, native_rate_tick_divisor=10,
+                   interpolation="circular"),
+            Signal(signal_id="wind.turbine.{id}.nacelle_vibration_mm_s",
+                   component_ref="turbine.gearbox", unit="mm/s",
+                   classification="observed", visibility_by_role=["operator", "engineer"],
+                   range_min=0, range_max=50, native_rate_tick_divisor=5),
+            Signal(signal_id="wind.turbine.{id}.gearbox_temp_c",
+                   component_ref="turbine.gearbox", unit="degC",
+                   classification="observed", visibility_by_role=["operator", "engineer"],
+                   range_min=-20, range_max=120, native_rate_tick_divisor=10),
+            Signal(signal_id="wind.turbine.{id}.generator_temp_c",
+                   component_ref="turbine.generator", unit="degC",
+                   classification="observed", visibility_by_role=["operator", "engineer"],
+                   range_min=-20, range_max=140, native_rate_tick_divisor=10),
             Signal(signal_id="wind.turbine.{id}.bearing_temp_c",
                    component_ref="turbine.gearbox", unit="degC",
                    classification="observed", visibility_by_role=["operator", "engineer"],
                    range_min=-20, range_max=120, native_rate_tick_divisor=10),
+            Signal(signal_id="wind.turbine.{id}.brake_state",
+                   component_ref="turbine.brake", unit="bool",
+                   classification="feedback", visibility_by_role=["operator", "engineer"],
+                   range_min=0, range_max=1, native_rate_tick_divisor=1),
+            Signal(signal_id="wind.turbine.{id}.grid_status",
+                   component_ref="turbine.generator", unit="enum",
+                   classification="environment", visibility_by_role=["operator", "engineer"],
+                   enum_values=["connected", "lost", "degraded"],
+                   native_rate_tick_divisor=10),
             # True state (engineer/instructor only)
             Signal(signal_id="wind.turbine.{id}.true_wind_speed_ms",
                    component_ref="turbine.rotor", unit="m/s",
@@ -156,6 +211,10 @@ def build_manifest() -> CapabilityManifest:
                    component_ref="turbine.rotor", unit="N m",
                    classification="true", visibility_by_role=["engineer", "instructor"],
                    range_min=0, range_max=10_000_000, native_rate_tick_divisor=1),
+            Signal(signal_id="wind.turbine.{id}.true_wind_direction_deg",
+                   component_ref="turbine.rotor", unit="deg",
+                   classification="true", visibility_by_role=["engineer", "instructor"],
+                   range_min=0, range_max=360, native_rate_tick_divisor=1),
         ],
         commands=[
             Command(command_id="pitch.set", target_component_ref="turbine.pitch",
@@ -164,10 +223,22 @@ def build_manifest() -> CapabilityManifest:
                     rate_limit=8.0, travel_time_s=5.0, dead_time_ticks=0,
                     interlocks=["overspeed_protection", "emergency_stop_not_active"],
                     permitted_roles=["operator", "engineer"]),
+            Command(command_id="yaw.set", target_component_ref="turbine.pitch",
+                    unit="deg", range_min=-180, range_max=180,
+                    feedback_signal_id="wind.turbine.{id}.yaw_deg",
+                    rate_limit=0.5, travel_time_s=30.0, dead_time_ticks=0,
+                    interlocks=["emergency_stop_not_active"],
+                    permitted_roles=["engineer"]),
             Command(command_id="generator_torque.set", target_component_ref="turbine.generator",
                     unit="N m", range_min=0, range_max=2_000_000,
                     feedback_signal_id="wind.turbine.{id}.rotor_speed_rad_s",
                     rate_limit=50000.0, travel_time_s=1.0,
+                    interlocks=["overspeed_protection"],
+                    permitted_roles=["engineer"]),
+            Command(command_id="power_setpoint.set", target_component_ref="turbine.generator",
+                    unit="W", range_min=0, range_max=4_000_000,
+                    feedback_signal_id="wind.turbine.{id}.power_w",
+                    rate_limit=100000.0, travel_time_s=2.0,
                     interlocks=["overspeed_protection"],
                     permitted_roles=["engineer"]),
             Command(command_id="emergency_stop", target_component_ref="turbine.brake",
@@ -179,13 +250,25 @@ def build_manifest() -> CapabilityManifest:
                       mutability="preRunOnly", group="geometry"),
             Parameter(parameter_id="cut_in_wind_ms", unit="m/s", default=3.0,
                       mutability="preRunOnly", group="geometry"),
+            Parameter(parameter_id="alarm_bearing_temp_c", unit="degC", default=90.0,
+                      mutability="livePaused", group="scenario"),
+            Parameter(parameter_id="alarm_vibration_mm_s", unit="mm/s", default=12.0,
+                      mutability="livePaused", group="scenario"),
+            Parameter(parameter_id="alarm_power_min_w", unit="W", default=0.0,
+                      mutability="livePaused", group="scenario"),
         ],
         environment_inputs=[
             EnvironmentInput(input_id="wind_speed_ms", source="scenarioDriven",
                              unit="m/s", range_min=0, range_max=40, rate_hz=1.0),
+            EnvironmentInput(input_id="wind_direction_deg", source="scenarioDriven",
+                             unit="deg", range_min=0, range_max=360, rate_hz=1.0),
             EnvironmentInput(input_id="air_density_kg_m3", source="scenarioDriven",
                              unit="kg/m^3", range_min=0.9, range_max=1.4,
                              default=1.225),
+            EnvironmentInput(input_id="grid_status", source="scenarioDriven",
+                             unit="enum", range_min=0, range_max=2,
+                             enum_values=["connected", "lost", "degraded"],
+                             rate_hz=1.0),
         ],
         faults=[
             Fault(fault_id="bearing_degradation", fault_class="process",
@@ -193,14 +276,66 @@ def build_manifest() -> CapabilityManifest:
                   physical_parameter_modified="bearing_friction_coefficient",
                   severity_min=0.0, severity_max=1.0,
                   onset_profile="ramp", onset_time_constant_s=300.0,
-                  signature_signal_ids=["bearing_temp_c", "rotor_vibration"],
+                  signature_signal_ids=["bearing_temp_c", "nacelle_vibration_mm_s"],
                   min_detectable_severity=0.2,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="gearbox_overheating", fault_class="process",
+                  target_patterns=["turbine.gearbox.*"],
+                  physical_parameter_modified="gearbox_cooling_efficiency",
+                  severity_min=0.0, severity_max=1.0,
+                  onset_profile="ramp", onset_time_constant_s=600.0,
+                  signature_signal_ids=["gearbox_temp_c", "bearing_temp_c"],
+                  min_detectable_severity=0.15,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="blade_imbalance", fault_class="process",
+                  target_patterns=["turbine.rotor.*"],
+                  physical_parameter_modified="blade_mass_imbalance",
+                  severity_min=0.0, severity_max=1.0,
+                  onset_profile="step", onset_time_constant_s=0.0,
+                  signature_signal_ids=["nacelle_vibration_mm_s", "rotor_speed_rad_s"],
+                  min_detectable_severity=0.1,
                   ground_truth_visibility=["engineer", "instructor"]),
             Fault(fault_id="pitch_actuator_stuck", fault_class="actuator",
                   target_patterns=["turbine.pitch.*"],
                   physical_parameter_modified="pitch_rate_limit",
                   severity_min=0.0, severity_max=1.0,
                   onset_profile="step", signature_signal_ids=["pitch_deg"],
+                  min_detectable_severity=0.1,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="pitch_actuator_slow", fault_class="actuator",
+                  target_patterns=["turbine.pitch.*"],
+                  physical_parameter_modified="pitch_rate_limit",
+                  severity_min=0.0, severity_max=1.0,
+                  onset_profile="step", signature_signal_ids=["pitch_deg"],
+                  min_detectable_severity=0.05,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="yaw_misalignment", fault_class="process",
+                  target_patterns=["turbine.pitch.*"],
+                  physical_parameter_modified="yaw_error_deg",
+                  severity_min=0.0, severity_max=30.0,
+                  onset_profile="step", signature_signal_ids=["yaw_deg", "power_w"],
+                  min_detectable_severity=5.0,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="anemometer_drift", fault_class="sensor",
+                  target_patterns=["turbine.rotor.*"],
+                  physical_parameter_modified="wind_sensor_bias_ms",
+                  severity_min=-5.0, severity_max=5.0,
+                  onset_profile="step", signature_signal_ids=["wind_speed_ms"],
+                  min_detectable_severity=0.5,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="vibration_sensor_dropout", fault_class="sensor",
+                  target_patterns=["turbine.gearbox.*"],
+                  physical_parameter_modified="vibration_sensor_dropout",
+                  severity_min=0.0, severity_max=1.0,
+                  onset_profile="step", signature_signal_ids=["nacelle_vibration_mm_s"],
+                  min_detectable_severity=0.5,
+                  ground_truth_visibility=["engineer", "instructor"]),
+            Fault(fault_id="grid_loss", fault_class="environment",
+                  target_patterns=["turbine.generator.*"],
+                  physical_parameter_modified="grid_connected",
+                  severity_min=0.0, severity_max=1.0,
+                  onset_profile="step", signature_signal_ids=["grid_status", "power_w"],
+                  min_detectable_severity=0.5,
                   ground_truth_visibility=["engineer", "instructor"]),
         ],
         checkpoint=Checkpoint(
@@ -242,16 +377,26 @@ class WindTurbineAdapter(SimulatorAdapter):
         self._seq = 0
         self._emergency_stop = False
         self._curtailed = False
+        self._cut_out_high_wind = False
         self._active_faults: dict[str, float] = {}  # fault_id -> severity
+        self._yaw_error_deg = 0.0  # nacelle yaw misalignment (degrees)
+        self._drivetrain_twist_rad = 0.0  # 2-mass drivetrain torsion
+        self._overspeed_tripped = False
+        self._generator_speed_rad_s = 0.0
 
     # ---- initialise / step ----------------------------------------------
 
     def initialise(self, seed: int) -> None:
         self._state = TurbineState.PARKED
         self._rotor_speed_rad_s = 0.0
+        self._generator_speed_rad_s = 0.0
         self._pitch_deg = 0.0
         self._tick = 0
         self._seq = 0
+        self._cut_out_high_wind = False
+        self._yaw_error_deg = 0.0
+        self._drivetrain_twist_rad = 0.0
+        self._overspeed_tripped = False
 
     def step(self, dt_s: float) -> list[SignalSample]:
         self._tick += 1
@@ -262,42 +407,67 @@ class WindTurbineAdapter(SimulatorAdapter):
         # Read environment inputs (would come from scenario in full impl)
         wind = self._wind_speed_ms
 
-        # State machine transitions
+        # State machine transitions with cut-out/restart hysteresis:
+        # - Cut-out when wind > cut_out_wind_ms (25 m/s)
+        # - Restart only when wind < restart_wind_ms (23 m/s) — hysteresis band
+        #   prevents chattering at the cut-out boundary.
         if self._emergency_stop:
             self._state = TurbineState.EMERGENCY_STOP
         elif self._active_faults:
             self._state = TurbineState.FAULT_STOP
         elif self._curtailed:
             self._state = TurbineState.CURTAILED
+        elif self._cut_out_high_wind:
+            # In cut-out: stay parked until wind drops below restart threshold
+            if wind < self.params.restart_wind_ms:
+                self._cut_out_high_wind = False
+                self._state = TurbineState.PARKED
+            else:
+                self._state = TurbineState.PARKED
+        elif wind > self.params.cut_out_wind_ms:
+            self._cut_out_high_wind = True
+            self._state = TurbineState.PARKED  # cut-out
         elif wind < self.params.cut_in_wind_ms:
             self._state = TurbineState.PARKED
         elif wind < self.params.rated_wind_ms:
             self._state = TurbineState.STARTING
-        elif wind > self.params.cut_out_wind_ms:
-            self._state = TurbineState.PARKED  # cut-out
         else:
             self._state = TurbineState.GENERATING
 
+        # Overspeed protection: trip if rotor speed exceeds max (with hysteresis)
+        if self._rotor_speed_rad_s > self.params.max_rotor_speed_rad_s:
+            self._overspeed_tripped = True
+        if self._overspeed_tripped and self._rotor_speed_rad_s < self.params.rated_rotor_speed_rad_s * 0.95:
+            self._overspeed_tripped = False  # auto-reset below 95% of rated
+
         # Physics (simplified but defensible steady-state behaviour)
-        if self._state == TurbineState.GENERATING:
+        if self._state == TurbineState.GENERATING and not self._overspeed_tripped:
             # Tip-speed ratio
             lambda_tsr = (self._rotor_speed_rad_s * self.params.rotor_radius_m
                           / max(wind, 0.1))
             # Simplified Cp curve (peak ~0.45 at lambda ~7)
             cp = 0.45 * (1.0 - abs(lambda_tsr - 7.0) / 12.0)
             cp = max(0.0, min(cp, 0.593))  # Betz limit
-            # Yaw misalignment loss (cos^2)
-            yaw_loss = 1.0  # assume aligned for simplicity
+            # Yaw misalignment loss (cos^2 law): power reduced by cos^2(yaw_error)
+            yaw_loss = math.cos(math.radians(self._yaw_error_deg)) ** 2
             # Available wind power
             swept_area = 3.14159 * self.params.rotor_radius_m ** 2
             wind_power = 0.5 * self.params.air_density_kg_m3 * swept_area * wind ** 3
             aero_power = wind_power * cp * yaw_loss
             # Rotor torque
             self._rotor_torque_nm = aero_power / max(self._rotor_speed_rad_s, 0.1)
-            # Rotor acceleration (J * domega/dt = Q_aero - Q_gen - losses)
-            net_torque = self._rotor_torque_nm - self._generator_torque_nm
+            # 2-mass drivetrain: torsion between rotor and generator
+            # Simplified: twist angle accumulates from speed difference
+            speed_diff = self._rotor_speed_rad_s - self._generator_speed_rad_s
+            self._drivetrain_twist_rad += speed_diff * dt_s * 0.1  # torsional stiffness
+            self._drivetrain_twist_rad = max(-0.5, min(0.5, self._drivetrain_twist_rad))
+            # Rotor acceleration (J * domega/dt = Q_aero - Q_gen - losses - twist torque)
+            twist_torque = self._drivetrain_twist_rad * 1.0e6  # Nm per rad twist
+            net_torque = self._rotor_torque_nm - self._generator_torque_nm - twist_torque
             self._rotor_speed_rad_s += net_torque / self.params.rotor_inertia_kgm2 * dt_s
-            # Clamp
+            # Generator speed follows rotor through drivetrain (simplified 1:1 gearbox)
+            self._generator_speed_rad_s = self._rotor_speed_rad_s * 0.98  # slip
+            # Clamp rotor speed
             self._rotor_speed_rad_s = max(0.0,
                                           min(self._rotor_speed_rad_s,
                                               self.params.max_rotor_speed_rad_s))
@@ -311,6 +481,7 @@ class WindTurbineAdapter(SimulatorAdapter):
             self._rotor_torque_nm = 0.0
             if self._state == TurbineState.PARKED:
                 self._rotor_speed_rad_s *= 0.98  # spin down
+                self._generator_speed_rad_s *= 0.98
 
         # Bearing temperature rises with load/fault
         fault_heat = sum(s * 5.0 for s in self._active_faults.values())
@@ -327,6 +498,10 @@ class WindTurbineAdapter(SimulatorAdapter):
                          value=self._rotor_speed_rad_s, quality="GOOD"),
             SignalSample(run_id="run", tick=tick, sim_time_ns=sim_time_ns,
                          seq=self._seq,
+                         signal_id=f"wind.turbine.{self._asset_id}.generator_speed_rad_s",
+                         value=self._generator_speed_rad_s, quality="GOOD"),
+            SignalSample(run_id="run", tick=tick, sim_time_ns=sim_time_ns,
+                         seq=self._seq,
                          signal_id=f"wind.turbine.{self._asset_id}.power_w",
                          value=self._power_w, quality="GOOD"),
             SignalSample(run_id="run", tick=tick, sim_time_ns=sim_time_ns,
@@ -337,6 +512,10 @@ class WindTurbineAdapter(SimulatorAdapter):
                          seq=self._seq,
                          signal_id=f"wind.turbine.{self._asset_id}.pitch_deg",
                          value=self._pitch_deg, quality="GOOD"),
+            SignalSample(run_id="run", tick=tick, sim_time_ns=sim_time_ns,
+                         seq=self._seq,
+                         signal_id=f"wind.turbine.{self._asset_id}.yaw_deg",
+                         value=self._yaw_error_deg, quality="GOOD"),
         ]
         return samples
 
@@ -377,9 +556,13 @@ class WindTurbineAdapter(SimulatorAdapter):
     def get_true_state(self, debug: bool = False) -> dict[str, Any]:
         return {
             "rotor_speed_rad_s": self._rotor_speed_rad_s,
+            "generator_speed_rad_s": self._generator_speed_rad_s,
             "rotor_torque_nm": self._rotor_torque_nm,
             "power_w": self._power_w,
             "bearing_temp_c": self._bearing_temp_c,
+            "yaw_error_deg": self._yaw_error_deg,
+            "drivetrain_twist_rad": self._drivetrain_twist_rad,
+            "overspeed_tripped": self._overspeed_tripped,
             "state": self._state,
         }
 

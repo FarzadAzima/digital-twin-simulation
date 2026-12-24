@@ -11,8 +11,8 @@ def test_dam_manifest_publishes():
     assert m.simulator.simulator_id == "dam-hydro"
     assert m.simulator.build_hash == "dam-v1.0.0"
     assert m.compute_manifest_hash() is not None
-    assert len(m.signals) == 8  # 6 observed + 2 true
-    assert len(m.commands) == 2
+    assert len(m.signals) == 15  # 13 observed/feedback/environment + 2 true
+    assert len(m.commands) == 3  # gate, spillway, turbine
     assert m.capabilities.supports_step is True
     assert m.checkpoint.snapshot_support == "full"
 
