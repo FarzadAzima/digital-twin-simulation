@@ -1,0 +1,20 @@
+[project]
+name = "digital-twin-simulation"
+version = "0.1.0"
+description = "Simulation-only multi-domain digital twin platform with simulator capability manifest and negotiation"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

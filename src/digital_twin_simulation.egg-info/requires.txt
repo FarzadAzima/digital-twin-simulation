@@ -1,0 +1,8 @@
+pydantic>=2.7
+pyyaml>=6.0
+numpy>=1.26
+
+[dev]
+pytest>=8
+ruff>=0.8
+mypy>=1.8

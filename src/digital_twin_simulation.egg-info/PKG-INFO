@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: digital-twin-simulation
+Version: 0.1.0
+Summary: Simulation-only multi-domain digital twin platform with simulator capability manifest and negotiation
+Requires-Python: >=3.10
+Requires-Dist: pydantic>=2.7
+Requires-Dist: pyyaml>=6.0
+Requires-Dist: numpy>=1.26
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: ruff>=0.8; extra == "dev"
+Requires-Dist: mypy>=1.8; extra == "dev"
