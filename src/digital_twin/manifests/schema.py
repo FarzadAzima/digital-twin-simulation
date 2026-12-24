@@ -337,6 +337,10 @@ class Signal(BaseModel):
     interpolation: Literal["step", "linear", "circular", "cumulative", "none"] = "step"
     derivative_available: bool = False
     cumulative: bool = False
+    datum: dict[str, Any] | None = Field(
+        default=None,
+        description="Datum/declaration for level-like signals (e.g. {kind: elevation_m_a.s.l., datum_elevation_m: 350.0}).",
+    )
 
 
 # ---------------------------------------------------------------------------
