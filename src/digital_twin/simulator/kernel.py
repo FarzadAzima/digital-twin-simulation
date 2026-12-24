@@ -228,25 +228,27 @@ class TransportDelay:
     delay_s: float
     _buffer: list[tuple[float, float]] = field(init=False, default_factory=list)
     last_output: float = 0.0
+    _sim_time: float = 0.0
 
     def step(self, dt_s: float, inputs: dict[str, float]) -> None:
         u = inputs[self.input_id]
-        self._buffer.append((self._sim_time_ref + dt_s, u))
-        # Shift out old entries
-        target_time = self._sim_time_ref - self.delay_s
-        while self._buffer and self._buffer[0][0] <= target_time:
+        self._sim_time += dt_s
+        self._buffer.append((self._sim_time, u))
+        # Shift out entries whose time has passed the delay window
+        target_time = self._sim_time - self.delay_s
+        eps = 1e-9
+        while self._buffer and self._buffer[0][0] <= target_time + eps:
             self.last_output = self._buffer.pop(0)[1]
         if not self._buffer:
             self.last_output = u
 
-    _sim_time_ref: float = 0.0
-
     def snapshot(self) -> dict[str, Any]:
-        return {"buffer": self._buffer, "last_output": self.last_output}
+        return {"buffer": self._buffer, "last_output": self.last_output, "sim_time": self._sim_time}
 
     def restore(self, state: dict[str, Any]) -> None:
         self._buffer = state.get("buffer", [])
         self.last_output = state.get("last_output", 0.0)
+        self._sim_time = state.get("sim_time", 0.0)
 
 
 @dataclass
