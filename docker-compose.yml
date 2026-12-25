@@ -1,0 +1,112 @@
+# SIM-67 — Package deployment profiles: docker-compose.
+#
+# Profiles:
+#   demo       - lightweight single-user demo (default profile)
+#   workstation - multi-run engineering workstation
+#   server     - shared team server
+#
+# Usage:
+#   docker compose --profile demo up              # demo profile
+#   docker compose --profile workstation up       # workstation profile
+#   docker compose --profile server up            # server profile
+#
+# Environment variables (externalised configuration):
+#   SIM_PROFILE, SIM_STORAGE_PATH, SIM_LOG_LEVEL,
+#   SIM_HOST, SIM_PORT, SIM_MAX_CONCURRENT_RUNS,
+#   SIM_FEATURE_FLAGS (comma-separated)
+
+services:
+  digital-twin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: digital-twin-simulation:${SIM_TAG:-1.0.0}
+    container_name: digital-twin-${SIM_PROFILE:-demo}
+    hostname: digital-twin-${SIM_PROFILE:-demo}
+    environment:
+      SIM_PROFILE: ${SIM_PROFILE:-demo}
+      SIM_STORAGE_PATH: ${SIM_STORAGE_PATH:-/data}
+      SIM_LOG_LEVEL: ${SIM_LOG_LEVEL:-INFO}
+      SIM_HOST: ${SIM_HOST:-0.0.0.0}
+      SIM_PORT: ${SIM_PORT:-8000}
+      SIM_MAX_CONCURRENT_RUNS: ${SIM_MAX_CONCURRENT_RUNS:-4}
+      PYTHONPATH: /app/src
+    ports:
+      - "${SIM_PORT:-8000}:8000"
+    volumes:
+      - twin-storage:${SIM_STORAGE_PATH:-/data}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import digital_twin; print('ok')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    # Default command runs the verification suite; override to run a demo.
+    command: ["python", "-m", "pytest", "tests/", "-q"]
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+  # ---- Profile: demo (lightweight single-user) ----
+  demo-runner:
+    profiles: ["demo"]
+    image: digital-twin-simulation:${SIM_TAG:-1.0.0}
+    container_name: digital-twin-demo-runner
+    environment:
+      SIM_PROFILE: demo
+      SIM_STORAGE_PATH: /data
+      SIM_LOG_LEVEL: INFO
+      SIM_MAX_CONCURRENT_RUNS: "1"
+    volumes:
+      - twin-storage:/data
+    command: ["python", "/app/scripts/run_demo.py"]
+    depends_on:
+      digital-twin:
+        condition: service_healthy
+
+  # ---- Profile: workstation (multi-run engineering) ----
+  workstation-runner:
+    profiles: ["workstation"]
+    image: digital-twin-simulation:${SIM_TAG:-1.0.0}
+    container_name: digital-twin-workstation-runner
+    environment:
+      SIM_PROFILE: workstation
+      SIM_STORAGE_PATH: /data
+      SIM_LOG_LEVEL: INFO
+      SIM_MAX_CONCURRENT_RUNS: "8"
+    volumes:
+      - twin-storage:/data
+    command: ["python", "-m", "pytest", "tests/", "-q"]
+    deploy:
+      resources:
+        limits:
+          cpus: "8.0"
+          memory: 8G
+
+  # ---- Profile: server (shared team server) ----
+  server-runner:
+    profiles: ["server"]
+    image: digital-twin-simulation:${SIM_TAG:-1.0.0}
+    container_name: digital-twin-server-runner
+    environment:
+      SIM_PROFILE: server
+      SIM_STORAGE_PATH: /data
+      SIM_LOG_LEVEL: INFO
+      SIM_MAX_CONCURRENT_RUNS: "16"
+    volumes:
+      - twin-storage:/data
+    command: ["python", "-m", "pytest", "tests/", "-q"]
+    deploy:
+      resources:
+        limits:
+          cpus: "16.0"
+          memory: 16G
+
+volumes:
+  twin-storage:
+    name: digital-twin-storage
