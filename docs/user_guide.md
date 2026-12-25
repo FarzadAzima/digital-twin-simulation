@@ -26,7 +26,7 @@ entirely (not merely hidden).
    locally:
 
    ```bash
-   PYTHONPATH=src python scripts/run_demo.py
+   python scripts/run_demo.py
    ```
 
 2. The reference wind scenario steps through:

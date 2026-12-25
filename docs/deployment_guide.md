@@ -88,7 +88,7 @@ pip install -e ".[dev]"
 python -m pytest tests/ -q
 
 # Run the reference wind + dam demo
-PYTHONPATH=src python scripts/run_demo.py
+python scripts/run_demo.py
 ```
 
 ## Ports

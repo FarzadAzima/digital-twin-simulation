@@ -12,11 +12,20 @@ One runnable file that demonstrates the project's core values:
   4. Closed-loop physics — a wind turbine ramps to rated power and trips
      on cut-out, with hysteresis so it does not chatter at the boundary.
 
-Run:
-    PYTHONPATH=src python hello_world.py
+Run from the repo root (package installed, or auto-bootstrapped):
+    python hello_world.py
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# Bootstrap the import path so this works even when the package is not
+# installed (this file lives at <repo>/hello_world.py, sources in <repo>/src).
+_SRC = Path(__file__).resolve().parent / "src"
+if _SRC.is_dir() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 from digital_twin.manifests.schema import (
     CapabilityManifest,

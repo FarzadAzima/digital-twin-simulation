@@ -2,12 +2,21 @@
 
 This is a standalone demonstration that the simulator runtime can execute the
 reference wind and dam scenarios. It is used by the `demo` docker-compose
-profile and can be run locally:
+profile and can be run locally from any directory (no PYTHONPATH needed):
 
-    PYTHONPATH=src python scripts/run_demo.py
+    python scripts/run_demo.py
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# Bootstrap the import path so this works from any cwd without PYTHONPATH:
+# add <repo>/src (this file lives in <repo>/scripts/).
+_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SRC.is_dir() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 from digital_twin.simulator.packs.wind import (
     WindTurbineAdapter, build_manifest as build_wind_manifest,
