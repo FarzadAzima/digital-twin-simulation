@@ -163,6 +163,7 @@ class MaintenanceDashboard:
         self._inference_counter = 0
         self._symptom_counter = 0
         self._indicator_counter = 0
+        self._computed_indicators: set[str] = set()
 
     # ------------------------------------------------------------------ #
     # Health indicators from observed data + alarm history
@@ -235,7 +236,11 @@ class MaintenanceDashboard:
             status, score = FAULTY, worst_score
 
         prev = self._indicators[indicator_id]
-        if score < prev.score - 5:
+        if indicator_id not in self._computed_indicators:
+            # First computation: no meaningful previous value to compare.
+            trend = "stable"
+            self._computed_indicators.add(indicator_id)
+        elif score < prev.score - 5:
             trend = "degrading"
         elif score > prev.score + 5:
             trend = "improving"

@@ -115,7 +115,7 @@ class CursorValue:
     quality: str
     sample_time_ns: int | None  # sim time of the underlying sample
     interpolated: bool  # True if value was interpolated, not an actual sample
-    delta: float | None  # change vs previous cursor position for this signal
+    delta: float | None = None  # change vs previous cursor position for this signal
 
 
 @dataclass
@@ -194,10 +194,19 @@ class EngineeringWorkspace:
 
         self._debug: DebugSubscription | None = None
         self._true_state: dict[str, TrendSample] = {}  # debug-only ground truth
+        self._session_log: list[dict[str, Any]] = []  # auditable session events
 
         # Import any existing history samples for registered signals.
         if self._history is not None:
             self._backfill_from_history()
+
+    def _log_session(self, event: str, payload: dict[str, Any]) -> None:
+        """Append an auditable session event (debug subscription usage)."""
+        entry = dict(payload)
+        entry["event"] = entry.get("event", event)
+        entry["tick"] = self._cursor.tick
+        self._session_log.append(entry)
+
 
     # ------------------------------------------------------------------ #
     # Signal registration / role-filtered picker
@@ -555,6 +564,12 @@ class EngineeringWorkspace:
             "sim_time_ns": self._debug.enabled_at_sim_time_ns,
             "enabled_by": enabled_by,
         })
+        self._log_session("debug_subscription_enabled", {
+            "subscription_id": sub_id,
+            "tick": self._debug.enabled_at_tick,
+            "sim_time_ns": self._debug.enabled_at_sim_time_ns,
+            "enabled_by": enabled_by,
+        })
         return self._debug
 
     def disable_debug_subscription(self) -> None:
@@ -574,9 +589,8 @@ class EngineeringWorkspace:
         return None
 
     def get_session_log(self) -> list[dict[str, Any]]:
-        if self._debug is None:
-            return []
-        return list(self._debug.session_log)
+        """Return the auditable session log (debug subscription usage)."""
+        return list(self._session_log)
 
     def get_true_vs_observed(self, signal_id: str) -> TrueVsObservedResult | None:
         """True-vs-observed comparison for one signal.
@@ -606,6 +620,10 @@ class EngineeringWorkspace:
                 session_logged = True
                 self._debug.session_log.append({
                     "event": "true_vs_observed_read",
+                    "signal_id": signal_id,
+                    "tick": self._cursor.tick,
+                })
+                self._log_session("true_vs_observed_read", {
                     "signal_id": signal_id,
                     "tick": self._cursor.tick,
                 })

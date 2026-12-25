@@ -396,7 +396,7 @@ class ManagementDashboard:
             if item["type"] == "figure":
                 lines.append(f"Figure: {item['title']} ({item['chart_type']})")
                 lines.append(f"  mode={item['view_mode']} members={item['member_count']}")
-                lines.append(f"  points={len(item['data_points'])} (snapshot, not live)")
+                lines.append(f"  points={len(item['data_points'])} (snapshot only)")
             else:
                 lines.append(f"Card: {item['title']} = {item['value']} "
                              f"{item.get('unit') or ''}")
