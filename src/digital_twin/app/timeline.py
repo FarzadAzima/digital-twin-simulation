@@ -23,22 +23,23 @@ Keyboard transport is exposed through :meth:`press_key`:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Any, ClassVar, Literal, Protocol, runtime_checkable
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 __all__ = [
-    "TimelineMode",
+    "CompareState",
     "CursorState",
     "DeepLink",
-    "KeyEvent",
-    "CompareState",
     "DivergenceEntry",
-    "TimeStore",
+    "KeyEvent",
     "SimTimeAuthority",
+    "TimeStore",
     "TimelineController",
-    "TimelineSession",
     "TimelineError",
+    "TimelineMode",
+    "TimelineSession",
 ]
 
 # ---------------------------------------------------------------------------
@@ -164,7 +165,7 @@ class DeepLink:
         return urlunparse((base, "", "", "", urlencode(query, doseq=True), ""))
 
     @classmethod
-    def from_url(cls, url: str) -> "DeepLink":
+    def from_url(cls, url: str) -> DeepLink:
         parsed = urlparse(url)
         params = parse_qs(parsed.query, keep_blank_values=True)
 
@@ -782,7 +783,7 @@ class TimelineController:
 class TimelineSession:
     """Guarantees a single :class:`TimelineController` per workspace session."""
 
-    _controllers: dict[str, TimelineController] = {}
+    _controllers: ClassVar[dict[str, TimelineController]] = {}
 
     @classmethod
     def get(

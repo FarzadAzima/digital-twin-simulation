@@ -16,22 +16,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from digital_twin.app.timeline import (
+    SCRUB_MODES,
     CursorState,
     DeepLink,
     DivergenceEntry,
-    KeyEvent,
-    PLAY_MODES,
-    SCRUB_MODES,
     TimelineController,
     TimelineError,
-    TimelineMode,
     TimelineSession,
-    TimeStore,
-    SimTimeAuthority,
 )
-
-TimelineMode  # used in annotations below
-
 
 # ---------------------------------------------------------------------------
 # Test doubles
@@ -283,24 +275,29 @@ def test_shuttle_jkl() -> None:
     ctl = TimelineController("s1", "run-1", tick_min=0, tick_max=100)
     ctl.set_tick(10)
 
-    ctl.press_key("j")  # reverse speed 1
+    ctl.press_key("j")  # reverse speed 1, auto-advances in play mode
     assert ctl.shuttle_speed == -1
     ctl.press_key("j")  # reverse speed 2
     assert ctl.shuttle_speed == -2
 
     ctl.press_key("k")  # stop
     assert ctl.shuttle_speed == 0
-    assert ctl.mode in SCRUB_MODES  # K pauses
+    assert ctl.mode in SCRUB_MODES  # K pauses (PAUSED_LIVE)
 
-    ctl.press_key("l")  # forward speed 1
+    ctl.press_key("l")  # forward speed 1 -> enters play, auto-advances
     assert ctl.shuttle_speed == 1
     ctl.press_key("l")  # forward speed 2
     assert ctl.shuttle_speed == 2
+    ctl.press_key("l")  # forward speed 3
+    assert ctl.shuttle_speed == 3
 
-    # Advance applies the shuttle
-    ctl.press_key("l")  # speed 3
+    # Each press auto-advanced the cursor in the play mode:
+    # 10 -1 -2 +1 +2 +3 = 13
+    assert ctl.tick == 13
+
+    # A manual advance applies the shuttle again.
     ctl._advance_shuttle()
-    assert ctl.tick == 13  # 10 + 3
+    assert ctl.tick == 16  # 13 + 3
 
 
 # ---------------------------------------------------------------------------
@@ -400,12 +397,20 @@ def test_compare_link_tracks_cursor_a() -> None:
     ctl = TimelineController("s1", "run-a", tick_min=0, tick_max=100)
     ctl.set_compare_cursor_b(run_id="run-b", tick=99)
     assert ctl.compare.cursor_b_tick == 99
-    ctl.toggle_compare_link()  # link on -> B tracks A
-    assert ctl.compare.cursor_b_tick == ctl.tick
+    assert ctl.compare.linked is True  # default: linked
+
+    # First toggle turns linking OFF: B keeps its own tick.
+    ctl.toggle_compare_link()
+    assert ctl.compare.linked is False
+    assert ctl.compare.cursor_b_tick == 99
+
+    # Second toggle turns linking ON: B re-syncs to cursor A.
+    ctl.toggle_compare_link()
+    assert ctl.compare.linked is True
+    assert ctl.compare.cursor_b_tick == ctl.tick  # == 0
+
+    # While linked, moving A drags B.
     ctl.set_tick(42)
-    # Re-linking re-syncs
-    ctl.toggle_compare_link()  # off
-    ctl.toggle_compare_link()  # on
     assert ctl.compare.cursor_b_tick == 42
 
 
