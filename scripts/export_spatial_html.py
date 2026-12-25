@@ -12,8 +12,9 @@ cascade, then renders ONE timeline-cursor-driven HTML page with three panes:
 Every pane re-resolves at the SAME cursor tick: scrub the timeline and all
 three views render identical state at that simulation time (SIM-52/53A).
 
-Run:
-    PYTHONPATH=src python scripts/export_spatial_html.py [out.html]
+Run from anywhere (no PYTHONPATH needed — the script bootstraps its own
+import path relative to the repo checkout):
+    python scripts/export_spatial_html.py [out.html]
 """
 
 from __future__ import annotations
@@ -23,6 +24,13 @@ import json
 import math
 import sys
 from pathlib import Path
+
+# Bootstrap the import path so this works from any cwd without PYTHONPATH:
+# add <repo>/src (this file lives in <repo>/scripts/).
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_SRC = _REPO_ROOT / "src"
+if _SRC.is_dir() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
 
 from digital_twin.app.spatial import (
     ComponentDef,
