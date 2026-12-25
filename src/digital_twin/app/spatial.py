@@ -535,12 +535,14 @@ class Spatial3D:
         """Produce a serialisable 3D scene description.
 
         Returns a dict describing InstancedMesh groups (per component kind)
-        with per-instance transforms. When 3D is unavailable the returned dict
-        carries ``"fallback": "2d"`` so callers can render the 2D schematic
-        instead.
+        with per-instance transforms, built by the lazily loaded 3D runtime
+        (``_spatial3d_runtime.SceneBuilder``). When 3D is unavailable the
+        returned dict carries ``"fallback": "2d"`` so callers can render the
+        2D schematic instead. The scene carries no own state or clock — it
+        is resolved at the shared cursor tick, identical to the 2D views.
         """
         instances = self._engine.resolve_all()
-        if not self.available:
+        if not self.available:  # enabled AND runtime loaded — else full 2D fallback
             return {
                 "type": "scene3d",
                 "available": False,
@@ -550,45 +552,49 @@ class Spatial3D:
                 "sim_time_ns": self._engine._controller.sim_time_ns,
                 "instances": [],
             }
+        runtime = self._load_runtime()
 
-        # Group instances by kind into InstancedMesh buffers.
-        groups: dict[str, list[dict[str, Any]]] = {}
-        for inst in instances:
-            groups.setdefault(inst.kind, []).append(
-                {
-                    "component_id": inst.component_id,
-                    "position": [inst.x, inst.y, inst.z],
+        # Build the scene via the real runtime (cursor-bound InstancedMeshes).
+        serialised = [
+            {
+                "component_id": inst.component_id,
+                "kind": inst.kind,
+                "x": inst.x,
+                "y": inst.y,
+                "z": inst.z,
+                "transform": {
                     "rotation": inst.transform.rotation,
                     "scale": inst.transform.scale,
                     "colour": inst.transform.colour,
                     "opacity": inst.transform.opacity,
-                }
-            )
-        return {
-            "type": "scene3d",
-            "available": True,
-            "lod": self._lod,
-            "tick": self._engine._tick(),
-            "sim_time_ns": self._engine._controller.sim_time_ns,
-            "instanced_meshes": [
-                {"kind": kind, "instances": items} for kind, items in groups.items()
-            ],
-        }
+                    "label": inst.transform.label,
+                },
+            }
+            for inst in instances
+        ]
+        return runtime["builder"].set_lod(self._lod).build(
+            serialised,
+            tick=self._engine._tick(),
+            sim_time_ns=self._engine._controller.sim_time_ns,
+        )
 
     def _load_runtime(self):  # pragma: no cover - lazy import shim
         """Lazy-load the 3D runtime (imported only when 3D is requested).
 
-        No hard 3D dependency is declared; returns None when unavailable so the
-        full 2D path remains the default.
+        Returns a dict ``{"info": ..., "builder": SceneBuilder}`` when the
+        optional ``_spatial3d_runtime`` module imports cleanly, otherwise
+        None so the full 2D path remains the default.
         """
         if self._attempted_load:
             return self._runtime
         self._attempted_load = True
-        try:  # lazy import — optional heavy dependency
-            import importlib
+        try:  # lazy import — optional, must never break the 2D path
+            from digital_twin.app import _spatial3d_runtime
 
-            importlib.import_module("digital_twin.app._spatial3d_runtime")
-            self._runtime = object()  # placeholder for a loaded runtime
+            self._runtime = {
+                "info": _spatial3d_runtime.runtime_info(),
+                "builder": _spatial3d_runtime.SceneBuilder(),
+            }
         except Exception:
             self._runtime = None
         return self._runtime
