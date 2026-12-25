@@ -1,0 +1,364 @@
+{
+  "type": "scene3d",
+  "available": true,
+  "lod": "medium",
+  "tick": 75,
+  "sim_time_ns": 75000000000,
+  "instanced_meshes": [
+    {
+      "kind": "core",
+      "instances": [
+        {
+          "component_id": "core",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": 0.0,
+          "scale": 1.4000000000000001,
+          "colour": "#c00000",
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "drum",
+      "instances": [
+        {
+          "component_id": "drum0",
+          "position": [
+            240.0,
+            0.0,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "drum1",
+          "position": [
+            120.00000000000003,
+            207.84609690826525,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "drum2",
+          "position": [
+            -119.99999999999994,
+            207.84609690826528,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "drum3",
+          "position": [
+            -240.0,
+            2.939152317953648e-14,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "drum4",
+          "position": [
+            -120.00000000000011,
+            -207.84609690826522,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "drum5",
+          "position": [
+            120.00000000000003,
+            -207.84609690826525,
+            0
+          ],
+          "rotation": 110.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "sensor",
+      "instances": [
+        {
+          "component_id": "tc_a",
+          "position": [
+            -150,
+            150,
+            80
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": "#93c47d",
+          "opacity": 1.0
+        },
+        {
+          "component_id": "tc_b",
+          "position": [
+            150,
+            150,
+            80
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "tc_c",
+          "position": [
+            0,
+            210,
+            80
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "flux_a",
+          "position": [
+            -190,
+            -140,
+            40
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "flux_b",
+          "position": [
+            0,
+            -190,
+            40
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "flux_c",
+          "position": [
+            190,
+            -140,
+            40
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "vessel",
+      "instances": [
+        {
+          "component_id": "vessel_top",
+          "position": [
+            0,
+            430,
+            300
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 0.9959402143218226
+        },
+        {
+          "component_id": "vessel_bottom",
+          "position": [
+            0,
+            -430,
+            -300
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "liner",
+      "instances": [
+        {
+          "component_id": "liner",
+          "position": [
+            -620,
+            0,
+            0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "shield",
+      "instances": [
+        {
+          "component_id": "earth",
+          "position": [
+            -760,
+            -320,
+            0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "dose",
+      "instances": [
+        {
+          "component_id": "dose_point",
+          "position": [
+            800,
+            60,
+            0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": "#ffc000",
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "duct",
+      "instances": [
+        {
+          "component_id": "duct_in",
+          "position": [
+            420,
+            200,
+            120
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "duct_plug",
+          "position": [
+            560,
+            200,
+            120
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "duct_bend",
+          "position": [
+            620,
+            330,
+            120
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        },
+        {
+          "component_id": "duct_out",
+          "position": [
+            620,
+            460,
+            120
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "teg",
+      "instances": [
+        {
+          "component_id": "teg",
+          "position": [
+            800,
+            -240,
+            0
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "tank",
+      "instances": [
+        {
+          "component_id": "drain_tank",
+          "position": [
+            -620,
+            -280,
+            -100
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 0.9953156319097953
+        }
+      ]
+    },
+    {
+      "kind": "loop",
+      "instances": [
+        {
+          "component_id": "heat_loop",
+          "position": [
+            320,
+            -360,
+            60
+          ],
+          "rotation": 0.0,
+          "scale": 1.0,
+          "colour": null,
+          "opacity": 1.0
+        }
+      ]
+    }
+  ]
+}
