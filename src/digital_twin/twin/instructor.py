@@ -101,11 +101,11 @@ class InstructorMode:
 
     def create_session(
         self,
-        name: str,
         scenario_id: str,
         template_id: str,
         instructor_id: str | None = None,
         description: str = "",
+        name: str = "",
     ) -> InstructorSession:
         """Create a new instructor-led training session."""
         session_id = f"instr_{uuid.uuid4().hex[:12]}"
@@ -227,7 +227,7 @@ class InstructorMode:
 
         return injection
 
-    def detect_fault(self, session_id: str, fault_injection_id: str, detection_tick: int) -> bool:
+    def detect_fault(self, session_id: str, fault_injection_id: str, tick: int) -> bool:
         """Mark a fault as detected by a trainee."""
         injection = self._fault_injections.get(fault_injection_id)
         if injection is None:
@@ -236,7 +236,7 @@ class InstructorMode:
             return False
 
         injection.detected_by_trainee = True
-        injection.detection_tick = detection_tick
+        injection.detection_tick = tick
         return True
 
     def record_trainee_action(

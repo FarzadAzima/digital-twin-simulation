@@ -92,6 +92,9 @@ class SnapshotManager:
         """Create a content-addressed snapshot at current tick."""
 
         snapshot_payload = {
+            "run_id": run_id,
+            "tick": tick,
+            "sim_time_ns": sim_time_ns,
             "state": state,
             "rng_streams": rng_streams,
             "scheduled_events": scheduled_events,
