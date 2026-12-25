@@ -1,0 +1,9 @@
+{
+  "cut_out_high_wind_after_step": [
+    false,
+    true,
+    true,
+    false,
+    false
+  ]
+}

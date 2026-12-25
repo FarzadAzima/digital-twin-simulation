@@ -1,0 +1,7 @@
+{
+  "inflow_m3_s": 100.0,
+  "turbine_flow_m3_s": 40.0,
+  "ticks": 50,
+  "expected_storage_m3": 162100003000.0,
+  "initial_storage_m3": 162100000000.0
+}

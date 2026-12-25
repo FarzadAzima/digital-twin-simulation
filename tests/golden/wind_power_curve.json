@@ -1,0 +1,9 @@
+{
+  "points": [
+    {"wind_ms": 11.0, "expected_power_w": 961637.05112, "tolerance_w": 288491.1153360852},
+    {"wind_ms": 13.0, "expected_power_w": 1688711.281289, "tolerance_w": 506613.384386687},
+    {"wind_ms": 15.0, "expected_power_w": 2735007.313101, "tolerance_w": 820502.1939301762},
+    {"wind_ms": 18.0, "expected_power_w": 3000000.0, "tolerance_w": 900000.0},
+    {"wind_ms": 22.0, "expected_power_w": 3000000.0, "tolerance_w": 900000.0}
+  ]
+}
